@@ -13,6 +13,25 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.46.0',
+    date: '2026-12-04',
+    title: 'Apertura più veloce',
+    changes: [
+      {
+        type: 'change',
+        text: 'Il gioco si apre più in fretta: all’avvio si scarica circa un quinto in meno. Tutorial, Online, Patch notes e Prossimamente arrivano in sottofondo subito dopo, così sono già pronti quando li apri.',
+      },
+      {
+        type: 'change',
+        text: 'Le carte e i Contratti pubblicati restano salvati sul dispositivo: dalla volta dopo le partite li usano da subito, anche se la connessione è lenta o assente. Prima, se avviavi una partita appena aperto il gioco, potevi trovarti le carte di base.',
+      },
+      {
+        type: 'change',
+        text: 'Il motore delle regole calcola ogni mossa in meno della metà del tempo.',
+      },
+    ],
+  },
+  {
     version: '0.45.0',
     date: '2026-11-10',
     title: 'Si installa anche su Android',

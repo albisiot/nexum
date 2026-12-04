@@ -17,7 +17,7 @@ import {
   validateCatalog,
 } from '../src';
 import type { Catalog } from '../src';
-import { config, createRng, playOut, randomConfig, withHands } from './helpers';
+import { config, cpuAction, createRng, playOut, randomConfig, withHands } from './helpers';
 
 describe('carte', () => {
   it('8 fazioni da 13 carte con valori unici', () => {
@@ -130,6 +130,21 @@ describe('simulazione', () => {
     ['le carte dei pacchetti', { ...DEFAULT_CATALOG, cards: DEFAULT_CATALOG.packCards!, packCards: DEFAULT_CATALOG.cards }],
   ];
   afterEach(() => setCatalog(DEFAULT_CATALOG));
+
+  // applyAction condivide le prese chiuse con lo stato precedente: nessuna azione deve toccarle.
+  it.each(decks)('nessuna azione modifica lo stato da cui parte, con %s', (_, catalog) => {
+    setCatalog(catalog);
+    const rng = createRng(77);
+    for (let g = 0; g < 60; g++) {
+      let s = createGame(randomConfig(rng));
+      while (s.phase !== 'handEnd') {
+        const before = JSON.stringify(s);
+        const next = applyAction(s, cpuAction(s, rng));
+        expect(JSON.stringify(s)).toBe(before);
+        s = next;
+      }
+    }
+  }, 30_000);
 
   it('con i mazzi da 1 a 13 la CPU preferisce le carte alte quando vuole vincere', () => {
     const rng = createRng(5);

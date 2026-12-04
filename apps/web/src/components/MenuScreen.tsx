@@ -2,7 +2,6 @@ import { useCatalogVersion } from '../catalog/store';
 import type { GameMode } from '../game/GameClient';
 import { useLastSetup } from '../game/lastSetup';
 import { describeSave, useSavedGame } from '../game/savedGame';
-import { PATCH_NOTES } from '../patchNotes';
 import { useProfile } from '../shop/profile';
 import { AccountPanel } from './AccountPanel';
 import { Icon } from './Icon';
@@ -154,7 +153,7 @@ export function MenuScreen({
             Prossimamente
           </button>
           <button type="button" onClick={onPatchNotes}>
-            Patch notes <span className="menu-version">{PATCH_NOTES[0]!.version}</span>
+            Patch notes <span className="menu-version">{__APP_VERSION__}</span>
           </button>
           <button type="button" aria-haspopup="dialog" onClick={onRules}>
             Regole

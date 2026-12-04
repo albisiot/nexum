@@ -209,7 +209,7 @@ export function discardableNow(state: GameState, player: number): CardId[] {
  * servirà al server quando arriverà il multiplayer online.
  */
 export function applyAction(state: GameState, action: Action): GameState {
-  const s = structuredCopy(state);
+  const s = copyState(state);
   switch (action.type) {
     case 'play': {
       if (s.phase !== 'playing') throw new IllegalActionError('La presa non è in corso.');
@@ -488,7 +488,29 @@ function continueResolution(s: GameState): void {
   }
 }
 
-/** Copia profonda: lo stato è JSON puro, quindi può viaggiare anche in rete così com'è. */
+/**
+ * Copia profonda di dati JSON puri (lo stato può viaggiare in rete così com'è). Come il passaggio da JSON toglie i
+ * campi `undefined`, ma è molto più veloce: nelle simulazioni la copia con JSON era due terzi del tempo del motore.
+ */
 function structuredCopy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(structuredCopy) as T;
+  const copy: Record<string, unknown> = {};
+  for (const key in value) {
+    const field = structuredCopy(value[key]);
+    if (field !== undefined) copy[key] = field;
+  }
+  return copy as T;
+}
+
+/**
+ * Lo stato da cui parte un'azione. Le prese chiuse da tempo non cambiano più, quindi si condividono con lo stato
+ * precedente invece di copiarle: si copia solo l'ultima, che può ancora ricevere note (scarto di Oblivion, decisioni).
+ * Chi modifica una presa più vecchia deve copiarla prima (lo controlla un test in game.test.ts).
+ */
+function copyState(state: GameState): GameState {
+  const { history, ...rest } = state;
+  const copy = structuredCopy(rest) as GameState;
+  copy.history = history.length ? [...history.slice(0, -1), structuredCopy(history.at(-1)!)] : [];
+  return copy;
 }

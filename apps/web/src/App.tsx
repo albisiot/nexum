@@ -5,17 +5,14 @@ import { isEditor } from './auth/editor';
 import { catalogStore, useCatalogVersion } from './catalog/store';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { CollectionScreen } from './components/CollectionScreen';
-import { EditorScreen } from './components/EditorScreen';
 import { GameScreen } from './components/GameScreen';
+import { Part, lazyPart, preloadParts } from './components/LazyPart';
 import { MenuScreen } from './components/MenuScreen';
-import { OnlineScreen } from './components/OnlineScreen';
-import { PatchNotesScreen } from './components/PatchNotesScreen';
-import { RoadmapScreen } from './components/RoadmapScreen';
 import { RulesDialog } from './components/RulesPanel';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupScreen, defaultSetup, sanitizeSetup, toMatchSetup } from './components/SetupScreen';
 import { ShopScreen } from './components/ShopScreen';
-import { Tutorial, tutorialSeen } from './components/Tutorial';
+import { tutorialSeen } from './components/tutorialSeen';
 import type { SetupValues } from './components/SetupScreen';
 import type { GameClient, GameMode, MatchSetup } from './game/GameClient';
 import { lastSetup, saveLastSetup } from './game/lastSetup';
@@ -31,6 +28,13 @@ const DEV_EDITOR = import.meta.env.DEV && new URLSearchParams(window.location.se
 
 /** Il codice di una stanza, se si arriva da un link di invito. */
 const INVITE = new URLSearchParams(window.location.search).get('room');
+
+// Non servono all'apertura: si scaricano a parte (vedi LazyPart).
+const EditorScreen = lazyPart(() => import('./components/EditorScreen').then((m) => m.EditorScreen));
+const OnlineScreen = lazyPart(() => import('./components/OnlineScreen').then((m) => m.OnlineScreen));
+const PatchNotesScreen = lazyPart(() => import('./components/PatchNotesScreen').then((m) => m.PatchNotesScreen));
+const RoadmapScreen = lazyPart(() => import('./components/RoadmapScreen').then((m) => m.RoadmapScreen));
+const Tutorial = lazyPart(() => import('./components/Tutorial').then((m) => m.Tutorial));
 
 export function App() {
   const [screen, setScreen] = useState<Screen>(INVITE ? 'online' : 'menu');
@@ -49,6 +53,7 @@ export function App() {
   useEffect(() => setSetupValues((v) => v && sanitizeSetup(v)), [catalogVersion]);
   // Il catalogo pubblicato non si cambia a metà partita.
   useEffect(() => catalogStore.setGameRunning(client !== null), [client]);
+  useEffect(() => preloadParts(), []);
 
   const go = (next: Screen) => {
     client?.dispose();
@@ -157,7 +162,9 @@ export function App() {
       ) : screen === 'setup' ? (
         setupValues && <SetupScreen values={setupValues} onChange={setSetupValues} onStart={start} onBack={() => go('menu')} />
       ) : screen === 'online' ? (
-        <OnlineScreen invite={INVITE} onEnter={enterOnline} onBack={() => go('menu')} />
+        <Part>
+          <OnlineScreen invite={INVITE} onEnter={enterOnline} onBack={() => go('menu')} />
+        </Part>
       ) : screen === 'shop' ? (
         <ShopScreen onCollection={() => go('collection')} onBack={() => go('menu')} />
       ) : screen === 'collection' ? (
@@ -165,11 +172,17 @@ export function App() {
       ) : screen === 'settings' ? (
         <SettingsScreen onBack={() => go('menu')} />
       ) : screen === 'patchNotes' ? (
-        <PatchNotesScreen onBack={() => go('menu')} />
+        <Part>
+          <PatchNotesScreen onBack={() => go('menu')} />
+        </Part>
       ) : screen === 'roadmap' ? (
-        <RoadmapScreen onBack={() => go('menu')} />
+        <Part>
+          <RoadmapScreen onBack={() => go('menu')} />
+        </Part>
       ) : screen === 'editor' && canEdit ? (
-        <EditorScreen onBack={() => go('menu')} />
+        <Part>
+          <EditorScreen onBack={() => go('menu')} />
+        </Part>
       ) : (
         <MenuScreen
           onResume={resume}
@@ -188,17 +201,19 @@ export function App() {
         />
       )}
       {showTutorial && (
-        <Tutorial
-          onClose={() => setShowTutorial(false)}
-          onPlay={
-            onMenu
-              ? () => {
-                  setShowTutorial(false);
-                  choose('solo');
-                }
-              : undefined
-          }
-        />
+        <Part>
+          <Tutorial
+            onClose={() => setShowTutorial(false)}
+            onPlay={
+              onMenu
+                ? () => {
+                    setShowTutorial(false);
+                    choose('solo');
+                  }
+                : undefined
+            }
+          />
+        </Part>
       )}
       <ConfirmHost />
     </div>

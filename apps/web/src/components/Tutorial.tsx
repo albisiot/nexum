@@ -24,25 +24,7 @@ import { describeScoring, signed } from '../game/text';
 import { CardView } from './CardView';
 import { ContractIcon } from './Icon';
 import { offeredContracts } from './SetupScreen';
-
-const SEEN_KEY = 'nexum-tutorial-seen';
-
-/** Senza localStorage non si può ricordare: meglio non riproporre il tutorial a ogni apertura. */
-export function tutorialSeen(): boolean {
-  try {
-    return localStorage.getItem(SEEN_KEY) !== null;
-  } catch {
-    return true;
-  }
-}
-
-function markTutorialSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    // Vedi tutorialSeen.
-  }
-}
+import { markTutorialSeen } from './tutorialSeen';
 
 /** La carta in quella posizione della fazione, dalla più bassa: 1 è la prima, 13 l'ultima. */
 const cardAt = (faction: FactionId, position: number): CardId =>
