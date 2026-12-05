@@ -1,6 +1,7 @@
 import { cardMatches, factionDeck, getCard, getContract } from './catalog';
 import { dominoCards } from './domino';
 import { discardableCards, isCardPlay, leadingAmong, playChoice } from './powers';
+import { powerNumbers } from './powerNumbers';
 import type { Rng } from './rng';
 import { ruleApplies, ruleTricks } from './scoring';
 import type { Action, CardId, PlayerView } from './types';
@@ -185,17 +186,18 @@ export function chooseOption(view: PlayerView, cardId: CardId): number {
   if (lead && card.faction !== lead) return 0; // fuori fazione non può vincere comunque
 
   const gain = winGain(view, [cardId]);
-  const best = Math.max(
-    0,
-    ...view.plays.filter(isCardPlay).filter((pl) => !lead || getCard(pl.cardId).faction === lead).map((pl) => pl.final),
-  );
+  const rivals = view.plays.filter(isCardPlay).filter((pl) => !lead || getCard(pl.cardId).faction === lead);
+  const best = Math.max(0, ...rivals.map((pl) => pl.final));
+  // Batte le carte già in presa: a pari valore finale vince il valore stampato più basso.
+  const beats = (value: number) =>
+    value > best || (value === best && rivals.every((pl) => pl.final < best || card.value < getCard(pl.cardId).value));
   const base = card.value + me.nextModifier;
 
   if (choice.kind === 'shift') return gain < 0 ? 1 : 0;
   if (choice.kind === 'borrow') {
     if (gain > 0) {
       const top = choice.values[0]!;
-      return top > base && top > best ? top : 0;
+      return top > base && beats(top) ? top : 0;
     }
     if (gain < 0) {
       const low = choice.values.at(-1)!;
@@ -203,10 +205,11 @@ export function chooseOption(view: PlayerView, cardId: CardId): number {
     }
     return 0;
   }
-  if (base > best) return 0;
+  if (beats(base)) return 0;
+  const n = powerNumbers();
   for (let times = 1; times <= choice.maxTimes; times++) {
-    const value = choice.power === 'fury' ? 75 : base + 20 * times;
-    if (value > best) return gain > times * choice.costPerTime ? times : 0;
+    const value = choice.power === 'fury' ? n.fury : base + n.ashen.bonus * times;
+    if (beats(value)) return gain > times * choice.costPerTime ? times : 0;
   }
   return 0;
 }

@@ -87,6 +87,11 @@ export interface Catalog {
   contracts: ContractDef[];
   /** Aggiornamenti delle carte già applicati (vedi CATALOG_UPDATES), così l'Editor non li ripropone. */
   appliedUpdates?: string[];
+  /**
+   * La scala dei numeri dei poteri (vedi powerNumbers.ts). Se manca, quella da 1 a 99 delle carte dei pacchetti.
+   * 13 è la proposta per i mazzi da 1 a 13: è spenta, nessun catalogo pubblicato la usa (rankedPackCatalog).
+   */
+  powerScale?: 13;
 }
 
 /** Configurazione di una mano (= un Contratto giocato per 13 prese, o di più con le mani lunghe). */

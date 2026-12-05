@@ -3,6 +3,7 @@
 // Ogni potere ha una chiave fissa (CardDef.power), così rinominare una carta nell'Editor non lo rompe.
 import { getCard } from './catalog';
 import { POWERS } from './powerList';
+import { powerNumbers } from './powerNumbers';
 import { createRng } from './rng';
 import type { CardDef, CardId, CardPlay, Decision, GameState, Play, PowerId, TrickNote, TrickResult } from './types';
 
@@ -36,16 +37,17 @@ export function leadPower(plays: readonly Play[]): PowerId | undefined {
 }
 
 /** Poteri che si pagano con punti Contratto quando giochi la carta: quanto costa ogni volta e quante volte al massimo. */
-export const PAID_POWERS: Readonly<Record<PowerId, { costPerTime: number; maxTimes: number }>> = {
-  fury: { costPerTime: 2, maxTimes: 1 },
-  ashen: { costPerTime: 1, maxTimes: 4 },
-};
+export function paidPower(power: PowerId): { costPerTime: number; maxTimes: number } | undefined {
+  if (power === 'fury') return { costPerTime: 2, maxTimes: 1 };
+  if (power === 'ashen') return { costPerTime: 1, maxTimes: powerNumbers().ashen.maxTimes };
+  return undefined;
+}
 
 /** Le scelte che una carta offre quando la giochi (decisione generale 4: si sceglie giocandola). */
 export type PlayChoice =
   /** Fury, Ashen: quante volte pagare. */
   | { kind: 'pay'; power: PowerId; costPerTime: number; maxTimes: number }
-  /** Shift: 0 = +15, 1 = −15. */
+  /** Shift: 0 = più, 1 = meno (15 o 2, secondo la scala dei poteri). */
   | { kind: 'shift'; power: PowerId }
   /** Archivist: il valore stampato di una carta già giocata in questa mano o scartata. */
   | { kind: 'borrow'; power: PowerId; values: number[] };
@@ -61,7 +63,7 @@ interface ChoiceContext {
 export function playChoice(ctx: ChoiceContext, card: CardDef): PlayChoice | null {
   const power = card.power === 'palimpsest' ? copiedPower(ctx.plays) : card.power;
   if (!power) return null;
-  const pay = PAID_POWERS[power];
+  const pay = paidPower(power);
   if (pay) return { kind: 'pay', power, ...pay };
   if (power === 'shift') return { kind: 'shift', power };
   if (power === 'archivist') {
@@ -93,38 +95,39 @@ export function isValidOption(choice: PlayChoice | null, option: number): boolea
  */
 export function valueOnPlay(state: GameState, player: number, card: CardDef, power = card.power, option = 0): number {
   const p = state.players[player]!;
+  const n = powerNumbers();
   // Una carta protetta (Aegiron) ignora i malus degli avversari, non i bonus propri.
   let final = card.value + p.nextModifier + (p.protectNext ? 0 : p.nextPenalty);
   const prevId = p.played.at(-1);
 
-  if (power === 'afterimage' && prevId && getCard(prevId).value >= 70) final += 20;
-  if (power === 'veritas') final = 80;
-  if (power === 'invariant') final = 50;
+  if (power === 'afterimage' && prevId && getCard(prevId).value >= n.afterimage.from) final += n.afterimage.bonus;
+  if (power === 'veritas') final = n.veritas;
+  if (power === 'invariant') final = n.invariant;
   if (power === 'ascendant' && p.recentResults.length === 2 && p.recentResults.every((won) => !won)) {
-    final = 74;
+    final = n.ascendant;
   }
-  if (power === 'challenger' && state.plays.some((pl) => isCardPlay(pl) && getCard(pl.cardId).value > 70)) {
-    final = 68;
+  if (power === 'challenger' && state.plays.some((pl) => isCardPlay(pl) && getCard(pl.cardId).value > n.challenger.above)) {
+    final = n.challenger.value;
   }
-  if (power === 'gravemind') final += Math.min(36, p.played.length * 3);
+  if (power === 'gravemind') final += n.gravemind(p.played.length);
   if (power === 'balancer' || power === 'evenhand') {
     // "Ultimo" nei punti della mano in corso.
     const scores = state.players.map((x) => x.score);
     const min = Math.min(...scores);
     const tiedLast = scores.filter((x) => x === min).length;
-    if (p.score === min && (power === 'balancer' ? tiedLast === 1 : tiedLast > 1)) final += 15;
+    if (p.score === min && (power === 'balancer' ? tiedLast === 1 : tiedLast > 1)) final += n.lastBonus;
   }
   if (power === 'metamorph') {
     // Prende il valore stampato della carta giocata subito prima nella presa; se apre, resta com'è.
     const prev = state.plays.filter(isCardPlay).at(-1);
     if (prev) final = getCard(prev.cardId).value;
   }
-  if (power === 'fury' && option > 0) final = 75;
-  if (power === 'ashen') final += 20 * option;
-  if (power === 'shift') final += option === 1 ? -15 : 15;
+  if (power === 'fury' && option > 0) final = n.fury;
+  if (power === 'ashen') final += n.ashen.bonus * option;
+  if (power === 'shift') final += option === 1 ? -n.shift : n.shift;
   if (power === 'archivist' && option > 0) final = option;
 
-  return clamp(final, 0, 100);
+  return clamp(final, 0, n.maxValue);
 }
 
 /** Second Sight: una carta a caso dalla mano di ogni avversario. Il caso dipende dal seme, così la partita resta riproducibile. */
@@ -158,6 +161,7 @@ export function applyRevealPowers(plays: Play[], notes: TrickNote[]): void {
     return;
   }
 
+  const n = powerNumbers();
   const finals = active.map((pl) => pl.final);
   const max = Math.max(...finals);
   const min = Math.min(...finals);
@@ -168,9 +172,9 @@ export function applyRevealPowers(plays: Play[], notes: TrickNote[]): void {
 
   for (const pl of active) {
     const power = effectivePower(pl);
-    if (power === 'switch' && max >= 80 && min <= 20) set(pl, 91);
-    if (power === 'equalis' && max - min <= 20) set(pl, 77);
-    if (power === 'symmetra' && max - min >= 40) set(pl, 69);
+    if (power === 'switch' && max >= n.switch.high && min <= n.switch.low) set(pl, n.switch.value);
+    if (power === 'equalis' && max - min <= n.equalis.range) set(pl, n.equalis.value);
+    if (power === 'symmetra' && max - min >= n.symmetra.range) set(pl, n.symmetra.value);
     if (power === 'wildcard') {
       const opponents = active.filter((x) => x.player !== pl.player);
       if (opponents.length) set(pl, Math.min(...opponents.map((x) => getCard(x.cardId).value)) + 1);
@@ -179,14 +183,14 @@ export function applyRevealPowers(plays: Play[], notes: TrickNote[]): void {
 
   // Paradox guarda i valori finali dopo gli altri poteri, contando anche sé stessa.
   const values = active.map((pl) => pl.final);
-  if (new Set(values).size < values.length) {
-    for (const pl of active) if (effectivePower(pl) === 'paradox') set(pl, 99);
+  if (values.some((v) => values.filter((x) => x === v).length >= n.paradox.same)) {
+    for (const pl of active) if (effectivePower(pl) === 'paradox') set(pl, n.paradox.value);
   }
 
   const measures = active.filter((pl) => effectivePower(pl) === 'measure');
   if (measures.length) {
     active.forEach((pl) => {
-      if (!spared(pl, measures)) pl.final = clamp(pl.final, 10, 90);
+      if (!spared(pl, measures)) pl.final = clamp(pl.final, n.measure.min, n.measure.max);
     });
     notes.push({ type: 'measure' });
   }
@@ -253,6 +257,7 @@ export function applyAfterTrickPowers(
   const active = state.plays.filter(isCardPlay);
   const notLast = state.trickNo < state.tricksInHand;
   const winner = trick.winner;
+  const n = powerNumbers();
   for (const pl of active) {
     const won = pl.player === winner;
     const power = effectivePower(pl);
@@ -270,11 +275,11 @@ export function applyAfterTrickPowers(
 
     if (power === 'origin' && won) score(pl.player, 3);
     if (power === 'zero' && won) score(pl.player, 4);
-    if (power === 'praetor' && won) modify(pl.player, 10);
-    if (power === 'bloodmark' && !won && trick.winningValue >= 75) modify(pl.player, 15);
+    if (power === 'praetor' && won) modify(pl.player, n.praetor);
+    if (power === 'bloodmark' && !won && trick.winningValue >= n.bloodmark.from) modify(pl.player, n.bloodmark.bonus);
     if (power === 'vesper-null' && won) target(opponents);
     if (power === 'maledict' && !won) score(winner, -1);
-    if (power === 'rebel' && !won && trick.winningValue >= 80) score(winner, -1);
+    if (power === 'rebel' && !won && trick.winningValue >= n.rebel) score(winner, -1);
     // Ravager: inutile puntare chi in questa presa è protetto.
     if (power === 'ravager' && won) target(opponents.filter((i) => !shielded.includes(i)));
     // Più bassa della presa: nessun'altra carta ha un valore finale minore (a pari merito vale).
@@ -310,8 +315,9 @@ export function applyTarget(
   target: number,
 ): void {
   if (power === 'vesper-null') {
-    state.players[target]!.nextPenalty -= 15;
-    notes.push({ type: 'nextModifier', player: source.player, cardId: source.cardId, amount: -15, target });
+    const amount = -powerNumbers().vesperNull;
+    state.players[target]!.nextPenalty += amount;
+    notes.push({ type: 'nextModifier', player: source.player, cardId: source.cardId, amount, target });
   }
   if (power === 'ravager') scorePower(state, shielded, notes, source, target, -1);
   if (power === 'nullchild') {
@@ -336,7 +342,9 @@ export function recoveryDecisions(state: GameState, winner: number, notes: Trick
     if (power === 'black-echo' && pl.player !== winner && !p.used.includes(power)) decisions.push({ ...base, take: [pl.cardId] });
     if (power === 'echo-prime' && !p.used.includes(power)) decisions.push({ ...base, take: [pl.cardId] });
     if (power === 'mnemos' && pl.player === winner) {
-      const take = active.filter((x) => x.player !== pl.player && getCard(x.cardId).value <= 20).map((x) => x.cardId);
+      const take = active
+        .filter((x) => x.player !== pl.player && getCard(x.cardId).value <= powerNumbers().mnemos)
+        .map((x) => x.cardId);
       if (take.length) decisions.push({ ...base, take });
     }
   }

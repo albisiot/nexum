@@ -303,5 +303,22 @@ export function validateCatalog(catalog: Catalog): string[] {
       }
     }
   }
+  if (catalog.powerScale !== undefined && catalog.powerScale !== 13) errors.push('La scala dei poteri può essere solo 13.');
   return [...new Set(errors)];
+}
+
+/**
+ * I poteri sulla scala da 1 a 13, ancora spenti (vedi powerNumbers.ts): le carte dei pacchetti diventano i mazzi delle
+ * fazioni e ognuna vale la sua posizione nella fazione, dalla più bassa (Invariant, l'8 di Axiomata, diventa 2).
+ * Le carte da 1 a 13 di oggi passano tra quelle dei pacchetti. Serve ai test e alla simulazione dei poteri.
+ */
+export function rankedPackCatalog(catalog: Catalog): Catalog {
+  const pack = catalog.packCards ?? [];
+  const cards = catalog.factions.flatMap((f) =>
+    pack
+      .filter((c) => c.faction === f.id)
+      .sort((a, b) => a.value - b.value)
+      .map((c, i) => ({ ...c, value: i + 1 })),
+  );
+  return { ...catalog, cards, packCards: catalog.cards.map((c) => ({ ...c })), powerScale: 13 };
 }

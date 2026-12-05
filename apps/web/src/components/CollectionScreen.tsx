@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { POWERS, factionIds, getCard, getFaction, isPowerImplemented, packCards } from '@nexum/engine';
+import { factionIds, getCard, getFaction, isPowerImplemented, packCards, powerSummary } from '@nexum/engine';
 import type { CardId } from '@nexum/engine';
 import type { CSSProperties } from 'react';
 import { useProfile } from '../shop/profile';
@@ -58,7 +58,7 @@ export function CollectionScreen({ onShop, onBack }: Props) {
                 {getFaction(card.faction).name} · {card.value}
               </span>
               <p>{card.effect || 'Nessun potere.'}</p>
-              {isPowerImplemented(card) && <p className="card-rule hint">Regola: {POWERS[card.power!]!.summary}.</p>}
+              {isPowerImplemented(card) && <p className="card-rule hint">Regola: {powerSummary(card.power!)}.</p>}
             </div>
           )}
           {factionIds().map((id) => {

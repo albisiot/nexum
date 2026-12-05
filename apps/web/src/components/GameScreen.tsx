@@ -1,5 +1,4 @@
 import {
-  POWERS,
   contractNeedsTarget,
   dominoStartValue,
   getCard,
@@ -10,6 +9,8 @@ import {
   leadPower,
   matchRewards,
   playChoice,
+  powerNumbers,
+  powerSummary,
   sortHand,
 } from '@nexum/engine';
 import type { CardId, Decision, PlayerView } from '@nexum/engine';
@@ -657,7 +658,8 @@ export function GameScreen({ client, onRules, onTutorial, onReplay, onExit, onMe
     // Fury, Ashen, Shift e Archivist (anche copiate da Palimpsest): una scelta quando la giochi.
     const choice = domino ? null : playChoice(view, card);
     const modifier = perspective === null ? 0 : view.players[perspective]!.nextModifier;
-    const clampValue = (v: number) => Math.min(100, Math.max(0, v));
+    const numbers = powerNumbers();
+    const clampValue = (v: number) => Math.min(numbers.maxValue, Math.max(0, v));
     const base = clampValue(card.value + modifier);
     const borrowed = choice?.kind === 'borrow' ? (borrow !== null && choice.values.includes(borrow) ? borrow : choice.values[0]!) : 0;
 
@@ -690,10 +692,10 @@ export function GameScreen({ client, onRules, onTutorial, onReplay, onExit, onMe
       actions = (
         <>
           <button type="button" className="btn primary" onClick={() => play(cardId, 0)}>
-            Gioca a {clampValue(base + 15)} (+15)
+            Gioca a {clampValue(base + numbers.shift)} (+{numbers.shift})
           </button>
           <button type="button" className="btn pay" onClick={() => play(cardId, 1)}>
-            Gioca a {clampValue(base - 15)} (−15)
+            Gioca a {clampValue(base - numbers.shift)} (−{numbers.shift})
           </button>
         </>
       );
@@ -726,7 +728,7 @@ export function GameScreen({ client, onRules, onTutorial, onReplay, onExit, onMe
             Array.from({ length: choice.maxTimes }, (_, i) => i + 1).map((times) => (
               <button key={times} type="button" className="btn pay" onClick={() => play(cardId, times)}>
                 Paga {plural(times * choice.costPerTime, 'punto', 'punti')}: vale{' '}
-                {choice.power === 'fury' ? 75 : clampValue(base + 20 * times)}
+                {choice.power === 'fury' ? numbers.fury : clampValue(base + numbers.ashen.bonus * times)}
               </button>
             ))}
         </>
@@ -746,7 +748,7 @@ export function GameScreen({ client, onRules, onTutorial, onReplay, onExit, onMe
           {card.effect || 'Nessun potere.'}
           {hasPowerText(card) && !isPowerImplemented(card) && <em> Potere non ancora attivo.</em>}
         </p>
-        {isPowerImplemented(card) && <p className="card-rule">Regola: {POWERS[card.power!]!.summary}.</p>}
+        {isPowerImplemented(card) && <p className="card-rule">Regola: {powerSummary(card.power!)}.</p>}
         {actions}
         <button type="button" className="btn small" onClick={() => setSelected(null)}>
           Chiudi

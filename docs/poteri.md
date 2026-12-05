@@ -1,5 +1,9 @@
 # Controllo dei poteri (27 ottobre 2026)
 
+> **Stato a dicembre 2026.** Tutti i 44 poteri rimasti sono programmati e provati (sezione 4); i numeri qui sotto
+> sono del 27 ottobre. Dalla versione 0.23.0 le carte con i poteri stanno solo nei pacchetti (sezione 5).
+> La proposta per portarli sulla scala da 1 a 13 è nella sezione 7.
+
 Catalogo pubblicato: versione 1. Dei 51 personaggi con un potere scritto, **19 sono programmati** e **32 no**.
 
 I numeri vengono da una simulazione di **8000 mani** con la CPU a ogni posto, da 2 a 8 giocatori e Contratti
@@ -226,3 +230,27 @@ bersaglio, perché le fazioni in gioco cambiano. La Briscola è un solo Contratt
 e la CPU prende la fazione di cui ha più carte. Il Domino parte da un 7 qualsiasi e chi non può giocare passa da solo.
 Il Cappotto (+13) vale per "Meno prese" e "Non prendere una fazione"; i Limiti del King per i Contratti che penalizzano
 delle carte. Sono scelte per Contratto, modificabili nell'Editor.
+
+## 7. Poteri sulla scala da 1 a 13 (proposta, 5 dicembre 2026)
+
+Decisione dell'autore: i poteri passano alla scala da 1 a 13 dei mazzi di oggi, ma **restano fuori dalle partite**
+finché la conversione non è rivista. La proposta carta per carta, da compilare, è in `NEXUM_poteri_1-13.xlsx`.
+
+- **Nuovo numero = posizione nella fazione**, dalla più bassa: Invariant (8) diventa 2, Meridianis (91) diventa 13.
+  Le fasce non si sovrappongono (posizione 1: da 1 a 4 · posizione 7: da 46 a 51 · posizione 13: da 91 a 99), quindi
+  una carta dei pacchetti può prendere il posto della carta normale con lo stesso numero.
+- **21 poteri hanno numeri da cambiare**, per esempio Invariant "vale sempre 7", Fury "vale 10", Measure "tra 2 e 12",
+  Shift "+2 o −2". Gli altri 23 non hanno numeri (o parlano di punti del Contratto) e restano uguali.
+- **Paradox va ripensato**: tutte le fazioni hanno gli stessi numeri, quindi due carte con lo stesso valore nella presa
+  passano (con 4 giocatori) dal 3% al 32%. Proposta: "tre carte con lo stesso valore", che resta vicino a oggi.
+- **Da decidere**: il pareggio (oggi vince il numero stampato più basso), il valore massimo (proposta: 14), le mani
+  lunghe (proposta: per ora poteri solo con 13 carte) e i poteri di Auguria (oggi nessuno).
+
+**Programmata ma spenta.** La proposta è già nel motore (`packages/engine/src/powerNumbers.ts`): vale solo con un
+catalogo che ha `powerScale: 13`, e nessun catalogo pubblicato ce l'ha. Si accende quando l'autore approva i numeri.
+I test sono in `packages/engine/test/scale13.test.ts`.
+
+**Simulazione** (`simulazione-poteri.md`): le stesse mani giocate con e senza poteri, sulla scala di oggi e su quella
+nuova, con 2, 4 e 8 giocatori. Nessuno dei 44 poteri cambia forza in modo chiaro con i numeri nuovi. Da tenere
+d'occhio: Paradox si attiva un po' meno di oggi, Equalis con 2 giocatori un po' di più. I pareggi passano dall'1% al
+4% delle prese con 4 giocatori e al 7% con 8.

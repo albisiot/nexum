@@ -40,8 +40,10 @@ export {
   contractPlayableWith,
   ruleRequiredFaction,
   cardMatches,
+  rankedPackCatalog,
 } from './catalog';
 export { POWERS } from './powerList';
+export { powerNumbers, powerSummary, type PowerNumbers } from './powerNumbers';
 export { botAction, canRequest, pendingSeat } from './arbiter';
 export {
   CONTRACT_WIN_COINS,
@@ -73,7 +75,7 @@ export {
   leadPower,
   playChoice,
   discardableCards,
-  PAID_POWERS,
+  paidPower,
   type PlayChoice,
 } from './powers';
 export { cardsPerFactionOf, contractDelta, ruleApplies, ruleTricks } from './scoring';
